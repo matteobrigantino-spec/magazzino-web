@@ -4163,8 +4163,8 @@ export default function SupplierDetail({
             >
               Gestisci Matricola Kit, colori, dettagli e
               loghi, cuciture e trapuntature senza
-              modificare il normale magazzino di
-              D&apos;AMICO.
+              modificare il normale magazzino di{" "}
+              {supplierName.toUpperCase()}.
             </div>
           </div>
 

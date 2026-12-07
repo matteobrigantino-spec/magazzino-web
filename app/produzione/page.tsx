@@ -35,6 +35,8 @@ type Boat = {
   matricola: string | null;
   delivered_at: string | null;
   delivered_by: string | null;
+  packed_at: string | null;
+  packed_by: string | null;
 };
 
 type Step = {
@@ -1275,7 +1277,7 @@ export default function ProductionPage() {
         .order("sort_order", { ascending: true }),
       supabase
         .from("production_boats")
-        .select("id,progressive_no,order_number,model_boat,hull,stringers,deck,accessories,note,status,created_at,completed_at,requested_delivery_date,matricola,delivered_at,delivered_by")
+        .select("id,progressive_no,order_number,model_boat,hull,stringers,deck,accessories,note,status,created_at,completed_at,requested_delivery_date,matricola,delivered_at,delivered_by,packed_at,packed_by")
         .order("requested_delivery_date", { ascending: true, nullsFirst: false })
         .order("created_at", { ascending: true }),
       supabase
@@ -1387,6 +1389,8 @@ export default function ProductionPage() {
         matricola: row.matricola ? String(row.matricola) : null,
         delivered_at: row.delivered_at ? String(row.delivered_at) : null,
         delivered_by: row.delivered_by ? String(row.delivered_by) : null,
+        packed_at: row.packed_at ? String(row.packed_at) : null,
+        packed_by: row.packed_by ? String(row.packed_by) : null,
       }))
     );
 
@@ -1438,7 +1442,10 @@ export default function ProductionPage() {
   // perde mai di vista un battello finito ma non ancora consegnato.
   // Solo i battelli annullati ("cancelled") restano fuori.
   const activeBoats = useMemo(
-    () => boats.filter((boat) => boat.status !== "cancelled" && !boat.delivered_at),
+    () =>
+      boats.filter(
+        (boat) => boat.status !== "cancelled" && !boat.delivered_at && !boat.packed_at
+      ),
     [boats]
   );
 
@@ -1726,9 +1733,12 @@ export default function ProductionPage() {
       .eq("id", boatId);
   }
 
-  async function deliverToCustomer(boatId: string, boatLabel: string) {
+  async function packBoat(boatId: string, boatLabel: string) {
     const confirmed = window.confirm(
-      `Confermi la consegna al cliente di ${boatLabel}?\n\nIl battello uscira' da "Battelli in produzione" e finira' nell'elenco dei battelli consegnati.`
+      `Confermi che ${boatLabel} e' stato imballato?\n\n` +
+        "Il battello uscira' da \"Battelli in produzione\" e finira' tra gli \"Imballati\": " +
+        "parabrezza, kit tappezzeria e gelcoat collegati verranno scaricati dalla giacenza " +
+        "esattamente come alla consegna cliente, ma il battello NON risultera' ancora consegnato al cliente."
     );
 
     if (!confirmed) return;
@@ -1738,16 +1748,13 @@ export default function ProductionPage() {
       localStorage.getItem("magazzino_user") ||
       "Matteo";
 
-    // RPC (non un semplice update): segna il battello come consegnato
-    // e, se ha un parabrezza tracciato assegnato, lo scarica anche
-    // lui dal magazzino nello stesso passaggio (STEP 55).
-    const { error } = await supabase.rpc("deliver_boat_to_customer", {
+    const { error } = await supabase.rpc("pack_boat", {
       p_boat_id: boatId,
-      p_delivered_by: operator,
+      p_packed_by: operator,
     });
 
     if (error) {
-      setErrorMessage("Errore durante la consegna: " + error.message);
+      setErrorMessage("Errore durante l'imballo: " + error.message);
       return;
     }
 
@@ -2177,6 +2184,9 @@ export default function ProductionPage() {
             </Link>
             <Link href="/produzione/gelcoat" prefetch={false} className="prod-btn secondary">
               Gelcoat
+            </Link>
+            <Link href="/produzione/imballati" prefetch={false} className="prod-btn secondary">
+              Imballati
             </Link>
             <Link href="/produzione/consegnati" prefetch={false} className="prod-btn secondary">
               Consegnati
@@ -3080,15 +3090,15 @@ export default function ProductionPage() {
                       <td className="prod-actions-cell" onClick={(e) => e.stopPropagation()}>
                         <button
                           type="button"
-                          className="prod-deliver-btn"
+                          className="prod-pack-btn"
                           onClick={() =>
-                            deliverToCustomer(
+                            packBoat(
                               boat.id,
                               `${boat.order_number} · ${boat.model_boat}`
                             )
                           }
                         >
-                          Consegna cliente
+                          Imballa battello
                         </button>
                         <button
                           type="button"
@@ -3869,6 +3879,23 @@ function Styles() {
 
       .prod-deliver-btn:hover {
         background: rgba(62,122,94,.18);
+      }
+
+      .prod-pack-btn {
+        min-height: 32px;
+        padding: 0 11px;
+        border: 1px solid rgba(180,120,20,.32);
+        border-radius: 7px;
+        background: rgba(180,120,20,.1);
+        color: #b47814;
+        cursor: pointer;
+        font-size: 9px;
+        font-weight: 800;
+        white-space: nowrap;
+      }
+
+      .prod-pack-btn:hover {
+        background: rgba(180,120,20,.18);
       }
 
       .prod-actions-cell {
